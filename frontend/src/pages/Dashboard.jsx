@@ -260,7 +260,7 @@ function Dashboard() {
         </section>
 
         <footer className="text-center text-sm text-slate-500 mt-10">
-          © 2026 ForkReady. Turn ideas into actionable briefs.
+          © 2026 ForkReady. Big Ideas Deserve Clear Plans.
         </footer>
       </main>
     </div>

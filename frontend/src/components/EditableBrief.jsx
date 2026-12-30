@@ -1,10 +1,13 @@
-
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Copy, Check } from 'lucide-react'
 
 function EditableBrief({ initialBrief }) {
-  const [brief, setBrief] = useState(initialBrief)
+  const [brief, setBrief] = useState(initialBrief || '')
   const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    setBrief(initialBrief || '')
+  }, [initialBrief])
 
   async function copyBrief() {
     try {
@@ -12,7 +15,7 @@ function EditableBrief({ initialBrief }) {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      alert('Unable to copy. Please select and copy the text manually.')
+      alert('Unable to copy. Please copy the text manually.')
     }
   }
 
@@ -42,4 +45,3 @@ function EditableBrief({ initialBrief }) {
 }
 
 export default EditableBrief
- 

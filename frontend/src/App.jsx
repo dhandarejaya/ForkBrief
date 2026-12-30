@@ -77,9 +77,9 @@ function Home() {
         </div>
 
         <h2 className="mt-8 text-4xl font-bold leading-tight md:text-6xl">
-          Turn vague ideas into
+          Big Ideas Deserve 
           <span className="block text-cyan-400">
-            clear project briefs.
+           Clear Plans.
           </span>
         </h2>
 
