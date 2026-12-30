@@ -3,12 +3,19 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:5000'
 ).replace(/\/+$/, '')
 
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('forkbrief_token')
+
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { Authorization: `Bearer ${token}` }),
+  }
+}
+
 export async function analyzeProject(projectDescription) {
   const response = await fetch(`${API_BASE_URL}/api/analyze`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify({
       projectDescription,
     }),
@@ -34,9 +41,7 @@ export async function submitClarificationAnswers(projectId, answers) {
     `${API_BASE_URL}/api/clarifications/${projectId}/answers`,
     {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ answers }),
     }
   )
@@ -52,7 +57,10 @@ export async function submitClarificationAnswers(projectId, answers) {
 
 export async function getProject(projectId) {
   const response = await fetch(
-    `${API_BASE_URL}/api/projects/${projectId}`
+    `${API_BASE_URL}/api/projects/${projectId}`,
+    {
+      headers: getAuthHeaders(),
+    }
   )
 
   const data = await response.json().catch(() => null)

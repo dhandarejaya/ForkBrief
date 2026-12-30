@@ -43,8 +43,10 @@ const submitClientAnswers = async (req, res) => {
         }
 
         // 3. Find project
-        const project = await Project.findById(id);
-
+       const project = await Project.findOne({
+    _id: id,
+    userId: req.user.id
+});
         if (!project) {
             return res.status(404).json({
                 success: false,

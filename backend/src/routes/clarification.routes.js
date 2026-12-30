@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -5,6 +6,8 @@ const {
     submitClientAnswers
 } = require("../controllers/clarification.controller");
 
-router.post("/:id/answers", submitClientAnswers);
+const protect = require("../middleware/auth.middleware");
+
+router.post("/:id/answers", protect, submitClientAnswers);
 
 module.exports = router;

@@ -11,11 +11,12 @@ function Signup() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [agree, setAgree] = useState(false)
+  const [loading, setLoading] = useState(false)
 
-  const handleSignup = (e) => {
+  const handleSignup = async (e) => {
     e.preventDefault()
 
-    if (!name || !email || !password || !confirmPassword) {
+    if (!name.trim() || !email.trim() || !password || !confirmPassword) {
       alert('Please fill in all fields.')
       return
     }
@@ -35,12 +36,44 @@ function Signup() {
       return
     }
 
-    alert('Signup UI is ready. Real account creation will be connected with the backend.')
+    try {
+      setLoading(true)
+
+      const response = await fetch('http://localhost:5000/api/auth/signup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          password
+        })
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Signup failed.')
+      }
+
+      localStorage.setItem('forkbrief_token', data.token)
+      localStorage.setItem('forkbrief_user', JSON.stringify(data.user))
+
+      alert('Account created successfully!')
+      navigate('/dashboard')
+
+    } catch (error) {
+      alert(error.message || 'Unable to create account. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
     <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-5">
       <div className="w-full max-w-md">
+
         <button
           onClick={() => navigate('/')}
           className="flex items-center gap-2 text-slate-400 hover:text-cyan-400 mb-8"
@@ -49,17 +82,20 @@ function Signup() {
         </button>
 
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl">
+
           <Link to="/" className="flex items-center gap-2 text-2xl font-bold mb-8">
             <Sparkles className="text-cyan-400" />
-            ForkReady<span className="text-cyan-400">.</span>
+            ForkBrief<span className="text-cyan-400">.</span>
           </Link>
 
           <h1 className="text-3xl font-bold mb-2">Create Your Account</h1>
+
           <p className="text-slate-400 mb-8">
             Save your projects and access them anytime.
           </p>
 
           <form onSubmit={handleSignup} className="space-y-4">
+
             <div>
               <label className="block text-sm mb-2">Full Name</label>
               <input
@@ -84,6 +120,7 @@ function Signup() {
 
             <div>
               <label className="block text-sm mb-2">Password</label>
+
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -92,6 +129,7 @@ function Signup() {
                   placeholder="At least 8 characters"
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 pr-12 outline-none focus:border-cyan-400"
                 />
+
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
@@ -125,10 +163,12 @@ function Signup() {
 
             <button
               type="submit"
-              className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold py-3 rounded-xl transition"
+              disabled={loading}
+              className="w-full bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-semibold py-3 rounded-xl transition"
             >
-              Create Account
+              {loading ? 'Creating Account...' : 'Create Account'}
             </button>
+
           </form>
 
           <p className="text-center text-slate-400 mt-6">
@@ -137,6 +177,7 @@ function Signup() {
               Login
             </Link>
           </p>
+
         </div>
       </div>
     </div>

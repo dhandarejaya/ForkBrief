@@ -7,7 +7,6 @@ const analyzeNewProject = async (req, res) => {
     try {
         const { projectDescription } = req.body;
 
-        // Validate input
         if (
             !projectDescription ||
             typeof projectDescription !== "string" ||
@@ -19,11 +18,24 @@ const analyzeNewProject = async (req, res) => {
             });
         }
 
-        // Generate AI analysis
-        const analysis = await analyzeProject(projectDescription.trim());
+        // Get logged-in user's ID from JWT
+        const userId = req.user.userId;
 
-        // Save project and analysis in MongoDB
+        if (!userId) {
+            return res.status(401).json({
+                success: false,
+                message: "User authentication failed. Please login again."
+            });
+        }
+
+        // Generate AI analysis
+        const analysis = await analyzeProject(
+            projectDescription.trim()
+        );
+
+        // Save project with correct user ID
         const project = await Project.create({
+            userId,
             projectDescription: projectDescription.trim(),
             projectSummary: analysis.projectSummary,
             confirmedRequirements: analysis.confirmedRequirements,
@@ -33,7 +45,6 @@ const analyzeNewProject = async (req, res) => {
             status: "awaiting_answers"
         });
 
-        // Send response
         return res.status(201).json({
             success: true,
             message: "Project analyzed successfully!",
@@ -42,7 +53,7 @@ const analyzeNewProject = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Analysis Controller Error:", error.message);
+        console.error("Analysis Controller Error:", error);
 
         return res.status(500).json({
             success: false,

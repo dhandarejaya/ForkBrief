@@ -5,50 +5,55 @@ const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY
 });
 
-const isTemporaryError = (error) => {
+const is503Error = (error) => {
     const message = String(error.message || error).toLowerCase();
     const status = String(error.status || error.code || "");
 
     return (
-        ["503", "429", "500"].some(code =>
-            status.includes(code) || message.includes(code)
-        ) ||
+        status.includes("503") ||
+        message.includes("503") ||
         message.includes("unavailable") ||
-        message.includes("high demand") ||
-        message.includes("resource_exhausted")
+        message.includes("high demand")
     );
 };
 
-// One attempt per model; no unnecessary waiting or retries
 const generateOnce = async (model, prompt) => {
-    const startTime = Date.now();
+    const maxAttempts = 2;
 
-    console.log(`Trying Gemini model: ${model}`);
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const startTime = Date.now();
 
-    try {
-        const response = await ai.models.generateContent({
-            model,
-            contents: prompt,
-            config: {
-                responseMimeType: "application/json"
+        console.log(`Trying Gemini model: ${model} (Attempt ${attempt})`);
+
+        try {
+            const response = await ai.models.generateContent({
+                model,
+                contents: prompt,
+                config: {
+                    responseMimeType: "application/json"
+                }
+            });
+
+            const result = JSON.parse(response.text);
+
+            console.log(
+                `${model} completed in ${((Date.now() - startTime) / 1000).toFixed(2)} seconds`
+            );
+
+            return result;
+
+        } catch (error) {
+            console.error(`${model} failed:`, error.message);
+
+            if (is503Error(error) && attempt < maxAttempts) {
+                console.log("Gemini is busy. Retrying after 3 seconds...");
+
+                await new Promise(resolve => setTimeout(resolve, 3000));
+                continue;
             }
-        });
 
-        const result = JSON.parse(response.text);
-
-        console.log(
-            `${model} completed in ${((Date.now() - startTime) / 1000).toFixed(2)} seconds`
-        );
-
-        return result;
-
-    } catch (error) {
-        console.error(
-            `${model} failed after ${((Date.now() - startTime) / 1000).toFixed(2)} seconds:`,
-            error.message
-        );
-
-        throw error;
+            throw error;
+        }
     }
 };
 
@@ -112,10 +117,8 @@ RULES:
 - Return only valid JSON.
 `;
 
-    // Fast model first, fallback second
     const models = [
-        "gemini-3.5-flash-lite",
-        "gemini-3.8-flash"
+        "gemini-3.5-flash-lite"
     ];
 
     for (const model of models) {
@@ -123,16 +126,12 @@ RULES:
             return await generateOnce(model, prompt);
 
         } catch (error) {
-            if (!isTemporaryError(error)) {
-                throw error;
-            }
-
-            console.log(`Temporary error. Switching model...`);
+            console.error(`Model ${model} could not complete analysis.`);
         }
     }
 
     throw new Error(
-        "Gemini models are temporarily unavailable. Please try again."
+        "Gemini AI is temporarily unavailable. Please try again later."
     );
 };
 
