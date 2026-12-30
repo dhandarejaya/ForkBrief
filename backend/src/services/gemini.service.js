@@ -113,15 +113,15 @@ RULES:
 `;
 
     // Fast model first, fallback second
-    const models = [
-        "gemini-3.5-flash-lite",
-        "gemini-3.8-flash"
-    ];
+   const models = [
+    "gemini-3.5-flash-lite"
+];
+    
 
     for (const model of models) {
         try {
             return await generateOnce(model, prompt);
-
+console.log("ANALYZE API HIT:", req.body);
         } catch (error) {
             if (!isTemporaryError(error)) {
                 throw error;

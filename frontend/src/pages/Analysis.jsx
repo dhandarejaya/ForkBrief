@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, FileText, Sparkles } from 'lucide-react'
@@ -17,17 +18,16 @@ function getText(item, key) {
 
 function createBrief(request, data) {
   const confirmed = Array.isArray(data.confirmedRequirements)
-    ? data.confirmedRequirements
-    : []
+    ? data.confirmedRequirements : []
+
   const missing = Array.isArray(data.missingInformation)
-    ? data.missingInformation
-    : []
+    ? data.missingInformation : []
+
   const assumptions = Array.isArray(data.assumptions)
-    ? data.assumptions
-    : []
+    ? data.assumptions : []
+
   const questions = Array.isArray(data.clarificationQuestions)
-    ? data.clarificationQuestions
-    : []
+    ? data.clarificationQuestions : []
 
   return `PROJECT BRIEF
 
@@ -41,7 +41,7 @@ CONFIRMED REQUIREMENTS
 ${confirmed.length
     ? confirmed.map((item, index) =>
         `${index + 1}. ${getText(item, 'requirement')}
-   Reason: ${getText(item, 'reason') || 'Not specified'}`
+Reason: ${getText(item, 'reason') || 'Not specified'}`
       ).join('\n\n')
     : 'No confirmed requirements returned.'}
 
@@ -49,8 +49,8 @@ MISSING INFORMATION
 ${missing.length
     ? missing.map((item, index) =>
         `${index + 1}. ${getText(item, 'item')}
-   Importance: ${getText(item, 'importance') || 'Not specified'}
-   Reason: ${getText(item, 'reason')}`
+Importance: ${getText(item, 'importance') || 'Not specified'}
+Reason: ${getText(item, 'reason')}`
       ).join('\n\n')
     : 'No missing information returned.'}
 
@@ -58,7 +58,7 @@ ASSUMPTIONS
 ${assumptions.length
     ? assumptions.map((item, index) =>
         `${index + 1}. ${getText(item, 'assumption')}
-   Needs confirmation: ${item.needsConfirmation ? 'Yes' : 'No'}`
+Needs confirmation: ${item.needsConfirmation ? 'Yes' : 'No'}`
       ).join('\n\n')
     : 'No assumptions returned.'}
 
@@ -66,7 +66,7 @@ CLARIFICATION QUESTIONS
 ${questions.length
     ? questions.map((item, index) =>
         `${index + 1}. ${getText(item, 'question')}
-   Reason: ${getText(item, 'reason')}`
+Reason: ${getText(item, 'reason')}`
       ).join('\n\n')
     : 'No clarification questions returned.'}
 `
@@ -75,7 +75,11 @@ ${questions.length
 function Analysis() {
   const location = useLocation()
   const navigate = useNavigate()
-  const request = location.state?.request || ''
+
+  const initialRequest = location.state?.request || ''
+
+  const [request, setRequest] = useState(initialRequest)
+  const [requestInput, setRequestInput] = useState(initialRequest)
 
   const {
     analysis,
@@ -92,19 +96,119 @@ function Analysis() {
   const [briefVersion, setBriefVersion] = useState(0)
   const [questionsVersion, setQuestionsVersion] = useState(0)
 
+  function handleStartAnalysis(e) {
+    e.preventDefault()
+
+    const description = requestInput.trim()
+
+    if (!description) return
+
+    setSubmitError('')
+    setFinalBrief('')
+    setRequest(description)
+  }
+
+  async function handleSubmitAnswers() {
+    const answers = clientAnswers
+      .filter(item => item.answer && item.answer.trim())
+      .map(item => ({
+        question: item.question,
+        answer: item.answer.trim(),
+      }))
+
+    if (!answers.length) {
+      alert('Please enter at least one client answer.')
+      return
+    }
+
+    try {
+      setSubmitting(true)
+      setSubmitError('')
+
+      const result = await submitClarificationAnswers(projectId, answers)
+
+      setAnalysis(result.analysis)
+
+      const updatedBrief = result.finalBrief
+        ? typeof result.finalBrief === 'string'
+          ? result.finalBrief
+          : createBrief(request, result.analysis)
+        : createBrief(request, result.analysis)
+
+      setFinalBrief(updatedBrief)
+      setBriefVersion(previous => previous + 1)
+      setQuestionsVersion(previous => previous + 1)
+      setClientAnswers([])
+
+      alert(
+        result.status === 'completed'
+          ? 'Final project brief completed!'
+          : 'Answers submitted and AI analysis updated!'
+      )
+    } catch (err) {
+      setSubmitError(err.message || 'Could not submit answers.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   if (!request) {
     return (
-      <main className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-6">
-        <h2 className="text-2xl font-bold mb-3">No project request found</h2>
-        <p className="text-slate-400 mb-6">
-          Please enter a project request first.
-        </p>
-        <button
-          onClick={() => navigate('/')}
-          className="rounded-lg bg-cyan-500 px-5 py-3 font-semibold text-slate-950"
-        >
-          Go Home
-        </button>
+      <main className="min-h-screen bg-slate-950 text-white px-5 py-10">
+        <div className="max-w-3xl mx-auto">
+
+          <button
+            onClick={() => navigate('/dashboard')}
+            className="flex items-center gap-2 text-cyan-400 hover:text-cyan-300 mb-10"
+          >
+            <ArrowLeft size={18} />
+            Back to Dashboard
+          </button>
+
+          <div className="mb-8">
+            <Sparkles className="text-cyan-400 mb-4" size={34} />
+
+            <h1 className="text-3xl font-bold mb-3">
+              Start New Project Analysis
+            </h1>
+
+            <p className="text-slate-400">
+              Describe your project idea and let Gemini AI identify
+              requirements, missing information and client questions.
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleStartAnalysis}
+            className="rounded-2xl border border-slate-800 bg-slate-900 p-6"
+          >
+            <label className="block font-semibold mb-3">
+              Project Description
+            </label>
+
+            <textarea
+              value={requestInput}
+              onChange={e => setRequestInput(e.target.value)}
+              placeholder="Describe your actual project idea in detail..."
+              rows={9}
+              required
+              className="w-full resize-y rounded-xl border border-slate-700 bg-slate-950 p-4 text-white placeholder:text-slate-500 outline-none focus:border-cyan-400"
+            />
+
+            <p className="text-xs text-slate-500 mt-2">
+              Provide the project details you actually received from the client.
+            </p>
+
+            <button
+              type="submit"
+              disabled={!requestInput.trim()}
+              className="mt-5 rounded-xl bg-cyan-500 px-6 py-3 font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+            >
+              <Sparkles size={17} className="inline mr-2" />
+              Analyze My Project
+            </button>
+          </form>
+        </div>
       </main>
     )
   }
@@ -113,12 +217,15 @@ function Analysis() {
     return (
       <main className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-6">
         <Sparkles className="text-cyan-400 mb-4" size={36} />
+
         <h2 className="text-2xl font-bold mb-3">
           Analysing your project...
         </h2>
+
         <p className="text-slate-400 text-center">
           Gemini AI is identifying requirements and missing information.
         </p>
+
         <div className="mt-6">
           <LoadingSpinner />
         </div>
@@ -132,82 +239,61 @@ function Analysis() {
         <h2 className="text-2xl font-bold mb-3 text-red-400">
           Analysis failed
         </h2>
+
         <p className="text-slate-400 mb-6 text-center">
           {error || 'Unable to analyse this project.'}
         </p>
+
         <button
-          onClick={() => navigate('/')}
+          onClick={() => {
+            setRequest('')
+            setRequestInput(request)
+          }}
           className="rounded-lg bg-cyan-500 px-5 py-3 font-semibold text-slate-950"
         >
-          Back to Home
+          Try Again
+        </button>
+
+        <button
+          onClick={() => navigate('/dashboard')}
+          className="mt-4 text-cyan-400"
+        >
+          Back to Dashboard
         </button>
       </main>
     )
   }
 
   const confirmed = Array.isArray(analysis.confirmedRequirements)
-    ? analysis.confirmedRequirements
-    : []
+    ? analysis.confirmedRequirements : []
+
   const missing = Array.isArray(analysis.missingInformation)
-    ? analysis.missingInformation
-    : []
+    ? analysis.missingInformation : []
+
   const assumptions = Array.isArray(analysis.assumptions)
-    ? analysis.assumptions
-    : []
-  const questions = (Array.isArray(analysis.clarificationQuestions)
-    ? analysis.clarificationQuestions
-    : []
+    ? analysis.assumptions : []
+
+  const questions = (
+    Array.isArray(analysis.clarificationQuestions)
+      ? analysis.clarificationQuestions : []
   ).map(item => getText(item, 'question')).filter(Boolean)
 
   const deliverables = Array.isArray(analysis.deliverables)
     ? analysis.deliverables
     : confirmed.map(item => getText(item, 'requirement')).filter(Boolean)
 
-  async function handleSubmitAnswers() {
-    const answers = clientAnswers
-      .filter(item => item.answer && item.answer.trim())
-      .map(item => ({
-        question: item.question,
-        answer: item.answer.trim(),
-      }))
-
-    if (answers.length === 0) {
-      alert('Please enter at least one client answer.')
-      return
-    }
-
-    try {
-      setSubmitting(true)
-      setSubmitError('')
-
-      const result = await submitClarificationAnswers(projectId, answers)
-      setAnalysis(result.analysis)
-
-      const updatedBrief = result.finalBrief || createBrief(request, result.analysis)
-      setFinalBrief(updatedBrief)
-      setBriefVersion(previous => previous + 1)
-      setQuestionsVersion(previous => previous + 1)
-      setClientAnswers([])
-
-      alert('Client answers submitted and AI analysis updated!')
-    } catch (err) {
-      setSubmitError(err.message || 'Could not submit answers.')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
   const brief = finalBrief || createBrief(request, analysis)
 
   return (
     <main className="min-h-screen bg-slate-950 text-white px-5 py-10">
       <div className="max-w-5xl mx-auto">
+
         <button
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/dashboard')}
           className="flex items-center gap-2 text-cyan-400 hover:text-cyan-300 mb-8"
         >
           <ArrowLeft size={18} />
-          Back to Home
+          Back to Dashboard
         </button>
 
         <div className="mb-10">
@@ -215,9 +301,11 @@ function Analysis() {
             <Sparkles className="text-cyan-400" size={28} />
             <h1 className="text-3xl font-bold">Project Analysis</h1>
           </div>
+
           <p className="text-slate-400">
             AI-powered analysis of your actual project request.
           </p>
+
           <p className="text-xs text-green-400 mt-3">
             Gemini AI analysis completed successfully.
           </p>
@@ -228,6 +316,7 @@ function Analysis() {
             <FileText className="text-cyan-400" size={20} />
             <h2 className="text-xl font-semibold">Original Request</h2>
           </div>
+
           <p className="text-slate-300 leading-7 whitespace-pre-wrap">
             {request}
           </p>
@@ -238,6 +327,7 @@ function Analysis() {
             <Sparkles size={15} className="inline mr-2" />
             AI-generated analysis
           </span>
+
           {projectId && (
             <span className="text-xs text-slate-500">
               Project ID: {projectId}
@@ -249,6 +339,7 @@ function Analysis() {
           <h2 className="text-xl font-semibold mb-4 text-cyan-400">
             Project Summary
           </h2>
+
           <p className="text-slate-300 leading-7">
             {analysis.projectSummary || 'No summary available.'}
           </p>
@@ -258,6 +349,7 @@ function Analysis() {
           <h2 className="text-xl font-semibold mb-5 text-green-400">
             Confirmed Requirements
           </h2>
+
           {confirmed.length ? (
             <div className="space-y-4">
               {confirmed.map((item, index) => (
@@ -265,6 +357,7 @@ function Analysis() {
                   <p className="text-slate-200">
                     ✓ {getText(item, 'requirement')}
                   </p>
+
                   {getText(item, 'reason') && (
                     <p className="text-sm text-slate-400 mt-2">
                       Evidence: {getText(item, 'reason')}
@@ -282,16 +375,21 @@ function Analysis() {
           <h2 className="text-xl font-semibold mb-5 text-amber-400">
             Missing Information
           </h2>
+
           {missing.length ? (
             <div className="space-y-4">
               {missing.map((item, index) => (
                 <div key={index} className="border-b border-slate-800 pb-3">
-                  <p className="text-slate-200">• {getText(item, 'item')}</p>
+                  <p className="text-slate-200">
+                    • {getText(item, 'item')}
+                  </p>
+
                   {getText(item, 'importance') && (
                     <p className="text-sm text-amber-300 mt-1">
                       Importance: {getText(item, 'importance')}
                     </p>
                   )}
+
                   {getText(item, 'reason') && (
                     <p className="text-sm text-slate-400 mt-1">
                       {getText(item, 'reason')}
@@ -301,7 +399,9 @@ function Analysis() {
               ))}
             </div>
           ) : (
-            <p className="text-slate-400">No missing information identified.</p>
+            <p className="text-slate-400">
+              No missing information identified.
+            </p>
           )}
         </section>
 
@@ -309,11 +409,13 @@ function Analysis() {
           <h2 className="text-xl font-semibold mb-5 text-purple-400">
             AI Assumptions
           </h2>
+
           {assumptions.length ? (
             <ul className="space-y-3">
               {assumptions.map((item, index) => (
                 <li key={index} className="text-slate-300">
                   • {getText(item, 'assumption')}
+
                   {item.needsConfirmation && (
                     <span className="text-amber-400 text-sm">
                       {' '}— Needs confirmation
@@ -340,14 +442,18 @@ function Analysis() {
 
           <button
             onClick={handleSubmitAnswers}
-            disabled={submitting || !projectId}
+            disabled={submitting || !projectId || questions.length === 0}
             className="mt-4 rounded-lg bg-cyan-500 px-6 py-3 font-semibold text-slate-950 disabled:opacity-50"
           >
-            {submitting ? 'Updating AI Analysis...' : 'Submit Answers & Re-analyse'}
+            {submitting
+              ? 'Updating AI Analysis...'
+              : 'Submit Answers & Re-analyse'}
           </button>
 
           {submitError && (
-            <p className="mt-3 text-sm text-red-400">{submitError}</p>
+            <p className="mt-3 text-sm text-red-400">
+              {submitError}
+            </p>
           )}
         </div>
 
@@ -357,6 +463,7 @@ function Analysis() {
             initialBrief={brief}
           />
         </div>
+
       </div>
     </main>
   )

@@ -6,7 +6,7 @@ const { analyzeProject } = require("../services/gemini.service");
 const analyzeNewProject = async (req, res) => {
     try {
         const { projectDescription } = req.body;
-
+console.log("ANALYZE API HIT:", req.body);
         // Validate input
         if (
             !projectDescription ||
@@ -42,7 +42,7 @@ const analyzeNewProject = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Analysis Controller Error:", error.message);
+       console.error("Analysis Controller Error:", error);
 
         return res.status(500).json({
             success: false,
