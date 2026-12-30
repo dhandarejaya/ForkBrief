@@ -16,11 +16,12 @@ const getAllProjects = async (req, res) => {
         ).length;
 
         const inProgressProjects = projects.filter(
-            project => project.status !== "completed"
+            project => project.status === "awaiting_answers"
         ).length;
 
         return res.status(200).json({
             success: true,
+            message: "Projects retrieved successfully!",
             projects,
             stats: {
                 totalProjects,

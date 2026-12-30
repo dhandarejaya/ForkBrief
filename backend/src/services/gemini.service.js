@@ -5,15 +5,17 @@ const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY
 });
 
-const is503Error = (error) => {
+const isTemporaryError = (error) => {
     const message = String(error.message || error).toLowerCase();
     const status = String(error.status || error.code || "");
 
     return (
-        status.includes("503") ||
-        message.includes("503") ||
+        ["503", "429", "500"].some(
+            code => status.includes(code) || message.includes(code)
+        ) ||
         message.includes("unavailable") ||
-        message.includes("high demand")
+        message.includes("high demand") ||
+        message.includes("resource exhausted")
     );
 };
 
@@ -45,9 +47,8 @@ const generateOnce = async (model, prompt) => {
         } catch (error) {
             console.error(`${model} failed:`, error.message);
 
-            if (is503Error(error) && attempt < maxAttempts) {
+            if (isTemporaryError(error) && attempt < maxAttempts) {
                 console.log("Gemini is busy. Retrying after 3 seconds...");
-
                 await new Promise(resolve => setTimeout(resolve, 3000));
                 continue;
             }
@@ -117,14 +118,11 @@ RULES:
 - Return only valid JSON.
 `;
 
-    const models = [
-        "gemini-3.5-flash-lite"
-    ];
+    const models = ["gemini-3.5-flash-lite"];
 
     for (const model of models) {
         try {
             return await generateOnce(model, prompt);
-
         } catch (error) {
             console.error(`Model ${model} could not complete analysis.`);
         }

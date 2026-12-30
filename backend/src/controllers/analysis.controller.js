@@ -2,7 +2,6 @@
 const Project = require("../models/project");
 const { analyzeProject } = require("../services/gemini.service");
 
-// Analyze a new project
 const analyzeNewProject = async (req, res) => {
     try {
         const { projectDescription } = req.body;
@@ -18,7 +17,6 @@ const analyzeNewProject = async (req, res) => {
             });
         }
 
-        // Get logged-in user's ID from JWT
         const userId = req.user.userId;
 
         if (!userId) {
@@ -28,12 +26,10 @@ const analyzeNewProject = async (req, res) => {
             });
         }
 
-        // Generate AI analysis
         const analysis = await analyzeProject(
             projectDescription.trim()
         );
 
-        // Save project with correct user ID
         const project = await Project.create({
             userId,
             projectDescription: projectDescription.trim(),
