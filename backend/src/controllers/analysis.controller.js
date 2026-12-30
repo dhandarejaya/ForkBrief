@@ -1,4 +1,4 @@
-
+const crypto = require("crypto");
 const Project = require("../models/project");
 const { analyzeProject } = require("../services/gemini.service");
 
@@ -17,34 +17,48 @@ const analyzeNewProject = async (req, res) => {
             });
         }
 
-        const userId = req.user.userId;
+        const description = projectDescription.trim();
 
-        if (!userId) {
-            return res.status(401).json({
-                success: false,
-                message: "User authentication failed. Please login again."
-            });
+        // Generate actual AI analysis
+        const analysis = await analyzeProject(description);
+
+        if (!analysis || typeof analysis.projectSummary !== "string") {
+            throw new Error("Invalid AI analysis response.");
         }
 
-        const analysis = await analyzeProject(
-            projectDescription.trim()
-        );
-
-        const project = await Project.create({
-            userId,
-            projectDescription: projectDescription.trim(),
+        let projectData = {
+            projectDescription: description,
             projectSummary: analysis.projectSummary,
-            confirmedRequirements: analysis.confirmedRequirements,
-            missingInformation: analysis.missingInformation,
-            assumptions: analysis.assumptions,
-            clarificationQuestions: analysis.clarificationQuestions,
+            confirmedRequirements: analysis.confirmedRequirements || [],
+            missingInformation: analysis.missingInformation || [],
+            assumptions: analysis.assumptions || [],
+            clarificationQuestions: analysis.clarificationQuestions || [],
             status: "awaiting_answers"
-        });
+        };
+
+        let guestAccessToken = null;
+
+        if (req.user?.userId) {
+            // Logged-in user
+            projectData.userId = req.user.userId;
+
+        } else {
+            // Guest user
+            guestAccessToken = crypto.randomBytes(32).toString("hex");
+
+            projectData.guestAccessTokenHash = crypto
+                .createHash("sha256")
+                .update(guestAccessToken)
+                .digest("hex");
+        }
+
+        const project = await Project.create(projectData);
 
         return res.status(201).json({
             success: true,
             message: "Project analyzed successfully!",
             projectId: project._id,
+            guestAccessToken,
             analysis
         });
 

@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const projectSchema = new mongoose.Schema(
@@ -6,7 +5,15 @@ const projectSchema = new mongoose.Schema(
         userId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
-            required: true
+            required: false,
+            default: null
+        },
+
+        // Used to securely identify guest project owners
+        guestAccessTokenHash: {
+            type: String,
+            default: null,
+            select: false
         },
 
         projectDescription: {

@@ -28,8 +28,11 @@ function Dashboard() {
     const fetchProjects = async () => {
       const token = localStorage.getItem('forkbrief_token')
 
+      // Guest users can open Dashboard without login.
       if (!token) {
-        navigate('/login')
+        setProjects([])
+        setLoading(false)
+        setError('')
         return
       }
 
@@ -51,7 +54,9 @@ function Dashboard() {
         if (response.status === 401) {
           localStorage.removeItem('forkbrief_token')
           localStorage.removeItem('forkbrief_user')
-          navigate('/login')
+
+          setProjects([])
+          setError('Your session has expired. Please login again to access saved projects.')
           return
         }
 
@@ -74,7 +79,8 @@ function Dashboard() {
   const handleLogout = () => {
     localStorage.removeItem('forkbrief_token')
     localStorage.removeItem('forkbrief_user')
-    navigate('/login')
+    navigate('/dashboard')
+    window.location.reload()
   }
 
   const closeMenu = () => setMenuOpen(false)
@@ -224,13 +230,23 @@ function Dashboard() {
         </nav>
 
         <div className="mt-auto border-t border-slate-800 pt-5">
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-3 text-slate-400 hover:text-red-400 px-4 py-3 transition"
-          >
-            <LogOut size={19} />
-            Logout
-          </button>
+          {localStorage.getItem('forkbrief_token') ? (
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-3 text-slate-400 hover:text-red-400 px-4 py-3 transition"
+            >
+              <LogOut size={19} />
+              Logout
+            </button>
+          ) : (
+            <Link
+              to="/login"
+              className="flex items-center gap-3 text-slate-400 hover:text-cyan-400 px-4 py-3 transition"
+            >
+              <LogOut size={19} />
+              Login
+            </Link>
+          )}
         </div>
       </aside>
 

@@ -1,4 +1,3 @@
-
 const express = require("express");
 const router = express.Router();
 
@@ -6,9 +5,9 @@ const {
     analyzeNewProject
 } = require("../controllers/analysis.controller");
 
-const protect = require("../middleware/auth.middleware");
+const optionalAuth = require("../middleware/optionalAuth.middleware");
 
-// Only logged-in users can analyze and save projects
-router.post("/", protect, analyzeNewProject);
+// Both guests and logged-in users can analyze
+router.post("/", optionalAuth, analyzeNewProject);
 
 module.exports = router;

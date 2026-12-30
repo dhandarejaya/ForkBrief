@@ -85,6 +85,7 @@ function Analysis() {
     analysis,
     setAnalysis,
     projectId,
+    guestAccessToken,
     loading,
     error,
   } = useAnalysis(request)
@@ -125,7 +126,12 @@ function Analysis() {
       setSubmitting(true)
       setSubmitError('')
 
-      const result = await submitClarificationAnswers(projectId, answers)
+      // Pass guest token along with project ID and answers
+      const result = await submitClarificationAnswers(
+        projectId,
+        answers,
+        guestAccessToken
+      )
 
       setAnalysis(result.analysis)
 

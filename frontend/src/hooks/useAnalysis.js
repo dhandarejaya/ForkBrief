@@ -1,45 +1,74 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { analyzeProject } from '../services/analysisService'
 
 function useAnalysis(request) {
   const [analysis, setAnalysis] = useState(null)
   const [projectId, setProjectId] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [guestAccessToken, setGuestAccessToken] = useState(null)
+
+  const [loading, setLoading] = useState(Boolean(request))
   const [error, setError] = useState('')
 
-  const started = useRef(false)
-
   useEffect(() => {
-    if (!request || started.current) return
+    if (!request?.trim()) {
+      setAnalysis(null)
+      setProjectId(null)
+      setGuestAccessToken(null)
+      setLoading(false)
+      setError('')
+      return
+    }
 
-    started.current = true
+    const controller = new AbortController()
+    let active = true
 
     async function runAnalysis() {
       try {
         setLoading(true)
         setError('')
+        setAnalysis(null)
+        setProjectId(null)
+        setGuestAccessToken(null)
 
-        const result = await analyzeProject(request)
+        const result = await analyzeProject(
+          request,
+          controller.signal
+        )
+
+        if (!active) return
 
         setAnalysis(result.analysis)
         setProjectId(result.projectId)
+        setGuestAccessToken(result.guestAccessToken || null)
+
       } catch (err) {
-        setError(err.message || 'Something went wrong')
+        if (!active || err.name === 'AbortError') return
+
+        setError(err.message || 'Something went wrong.')
+
       } finally {
-        setLoading(false)
+        if (active) {
+          setLoading(false)
+        }
       }
     }
 
     runAnalysis()
+
+    return () => {
+      active = false
+      controller.abort()
+    }
   }, [request])
 
   return {
-  analysis,
-  setAnalysis,
-  projectId,
-  loading,
-  error,
-}
+    analysis,
+    setAnalysis,
+    projectId,
+    guestAccessToken,
+    loading,
+    error,
+  }
 }
 
 export default useAnalysis

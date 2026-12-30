@@ -143,16 +143,28 @@ function Home() {
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/analysis" element={<Analysis />} />
+      {/* Default opening page */}
+      <Route path="/" element={<Dashboard />} />
+
+      {/* Previous landing page is preserved */}
+      <Route path="/home" element={<Home />} />
+
+      {/* Main application pages */}
       <Route path="/dashboard" element={<Dashboard />} />
+      <Route path="/analysis" element={<Analysis />} />
+
+      {/* Authentication */}
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
+
+      {/* Other dashboard pages */}
       <Route path="/projects" element={<Projects />} />
       <Route path="/history" element={<History />} />
       <Route path="/profile" element={<Profile />} />
       <Route path="/settings" element={<Settings />} />
-      <Route path="*" element={<Home />} />
+
+      {/* Unknown URLs */}
+      <Route path="*" element={<Dashboard />} />
     </Routes>
   )
 }

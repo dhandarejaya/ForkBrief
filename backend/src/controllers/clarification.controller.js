@@ -1,9 +1,9 @@
-
 const mongoose = require("mongoose");
+const crypto = require("crypto");
+
 const Project = require("../models/project");
 const { analyzeProject } = require("../services/gemini.service");
 
-// Normalize questions for reliable matching
 const normalizeQuestion = (question) => {
     if (typeof question !== "string") return "";
 
@@ -27,7 +27,7 @@ const submitClientAnswers = async (req, res) => {
             });
         }
 
-        // 2. Validate answers
+        // 2. Validate answers array
         if (!Array.isArray(answers) || answers.length === 0) {
             return res.status(400).json({
                 success: false,
@@ -42,27 +42,52 @@ const submitClientAnswers = async (req, res) => {
             });
         }
 
-        // 3. Find project
-       const project = await Project.findOne({
-    _id: id,
-    userId: req.user.id
-});
+        // 3. Find project using login token or guest token
+        let project;
+
+        if (req.user?.userId) {
+            // Logged-in user: verify project ownership
+            project = await Project.findOne({
+                _id: id,
+                userId: req.user.userId
+            }).select("+guestAccessTokenHash");
+
+        } else {
+            // Guest: verify secret guest access token
+            const guestToken = req.headers["x-guest-token"];
+
+            if (
+                typeof guestToken !== "string" ||
+                !/^[a-f0-9]{64}$/i.test(guestToken)
+            ) {
+                return res.status(401).json({
+                    success: false,
+                    message: "Guest access expired or invalid."
+                });
+            }
+
+            const tokenHash = crypto
+                .createHash("sha256")
+                .update(guestToken)
+                .digest("hex");
+
+            project = await Project.findOne({
+                _id: id,
+                userId: null,
+                guestAccessTokenHash: tokenHash
+            }).select("+guestAccessTokenHash");
+        }
+
         if (!project) {
             return res.status(404).json({
                 success: false,
-                message: "Project not found."
+                message: "Project not found or access denied."
             });
         }
 
-        // 4. Get pending questions
-        const pendingQuestions = (
-            project.clarificationQuestions || []
-        ).map(item => normalizeQuestion(item.question))
-         .filter(Boolean);
-
+        // 4. Validate submitted questions and answers
         const submittedQuestions = new Set();
 
-        // 5. Validate every submitted answer
         for (const item of answers) {
             if (
                 !item ||
@@ -77,26 +102,29 @@ const submitClientAnswers = async (req, res) => {
                 });
             }
 
-            const question = normalizeQuestion(item.question);
+            const question = item.question.trim();
+            const answer = item.answer.trim();
 
-            if (!pendingQuestions.includes(question)) {
+            if (question.length > 500 || answer.length > 5000) {
                 return res.status(400).json({
                     success: false,
-                    message: "This question is not in the pending clarification list."
+                    message: "Question or answer exceeds the allowed length."
                 });
             }
 
-            if (submittedQuestions.has(question)) {
+            const normalized = normalizeQuestion(question);
+
+            if (submittedQuestions.has(normalized)) {
                 return res.status(400).json({
                     success: false,
                     message: "Duplicate questions are not allowed."
                 });
             }
 
-            submittedQuestions.add(question);
+            submittedQuestions.add(normalized);
         }
 
-        // 6. Prepare complete project context
+        // 5. Prepare complete project context
         const updatedDescription = `
 ORIGINAL PROJECT DESCRIPTION:
 ${project.projectDescription}
@@ -113,14 +141,14 @@ ${JSON.stringify({
 
 NEW CLIENT ANSWERS:
 ${answers.map((item, index) =>
-    `${index + 1}. Question: ${item.question}
-Answer: ${item.answer}`
+    `${index + 1}. Question: ${item.question.trim()}
+Answer: ${item.answer.trim()}`
 ).join("\n\n")}
 
 IMPORTANT INSTRUCTIONS:
 - Analyze the original project together with all previous and new answers.
 - Treat client answers as confirmed information.
-- Preserve all previously confirmed requirements unless an answer explicitly changes them.
+- Preserve previously confirmed requirements unless an answer explicitly changes them.
 - Resolve missing information and assumptions wherever possible.
 - Do not ask questions that have already been answered.
 - Ask only relevant questions about genuinely unresolved details.
@@ -128,10 +156,10 @@ IMPORTANT INSTRUCTIONS:
 - Do not invent requirements.
 `;
 
-        // 7. Generate updated AI analysis
+        // 6. Generate updated Gemini analysis
         const updatedAnalysis = await analyzeProject(updatedDescription);
 
-        // 8. Validate AI response structure
+        // 7. Validate AI response
         const requiredArrays = [
             "confirmedRequirements",
             "missingInformation",
@@ -149,7 +177,7 @@ IMPORTANT INSTRUCTIONS:
             throw new Error("Invalid AI analysis response.");
         }
 
-        // 9. Save client answers
+        // 8. Save client answers
         project.clientAnswers.push(
             ...answers.map(item => ({
                 question: item.question.trim(),
@@ -157,14 +185,14 @@ IMPORTANT INSTRUCTIONS:
             }))
         );
 
-        // 10. Update project analysis
+        // 9. Update AI analysis
         project.projectSummary = updatedAnalysis.projectSummary;
         project.confirmedRequirements = updatedAnalysis.confirmedRequirements;
         project.missingInformation = updatedAnalysis.missingInformation;
         project.assumptions = updatedAnalysis.assumptions;
         project.clarificationQuestions = updatedAnalysis.clarificationQuestions;
 
-        // 11. Decide whether the brief is draft or completed
+        // 10. Decide project status
         const hasPendingQuestions =
             updatedAnalysis.clarificationQuestions.length > 0;
 
@@ -182,10 +210,10 @@ IMPORTANT INSTRUCTIONS:
             project.status = "completed";
         }
 
-        // 12. Save in MongoDB
+        // 11. Save project
         await project.save();
 
-        // 13. Send response
+        // 12. Send response
         return res.status(200).json({
             success: true,
             message: hasPendingQuestions
@@ -200,7 +228,7 @@ IMPORTANT INSTRUCTIONS:
     } catch (error) {
         console.error(
             "Clarification Controller Error:",
-            error.message
+            error
         );
 
         return res.status(500).json({
